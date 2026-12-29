@@ -11,6 +11,15 @@ const logger = require('./utils/logger');
 if (require.main === module) {
     logger.info('Bootstrapping capture daemon...');
     
+    // `docker stop` sends SIGTERM, Ctrl+C sends SIGINT: flush buffered data before exiting
+    for (const signal of ['SIGTERM', 'SIGINT']) {
+        process.once(signal, async () => {
+            logger.info({ signal }, 'Shutting down...');
+            await app.shutdown();
+            process.exit(0);
+        });
+    }
+
     // Begin data orchestration loops
     app.start();
 }

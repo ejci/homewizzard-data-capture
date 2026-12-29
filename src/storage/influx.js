@@ -40,17 +40,20 @@ async function checkConnection() {
     }
 }
 
-// Ensure clean connection closure when the application shuts down gracefully
-process.on('exit', () => {
-    if (writeApi) {
-        writeApi.close().then(() => {
-            logger.info('InfluxDB writeApi closed');
-        });
+/**
+ * Flushes buffered points and closes the write APIs. Points are batched in memory,
+ * so this must complete before the process exits or they are lost.
+ *
+ * @returns {Promise<void>}
+ */
+async function close() {
+    const results = await Promise.allSettled([writeApi, errorWriteApi].filter(Boolean).map(api => api.close()));
+    for (const result of results) {
+        if (result.status === 'rejected') {
+            logger.error({ err: result.reason.message }, 'Failed to flush data to InfluxDB');
+        }
     }
-    if (errorWriteApi && config.influx.bucket !== config.influx.errorBucket) {
-        errorWriteApi.close();
-    }
-});
+}
 
 /**
  * Transforms generic device measurement attributes into InfluxDB Points
@@ -109,6 +112,7 @@ function logError(context, error) {
 
 module.exports = {
     checkConnection,
+    close,
     writeMeasurement,
     logError
 };

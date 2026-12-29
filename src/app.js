@@ -64,6 +64,19 @@ async function start() {
 }
 
 /**
+ * Stops polling and flushes anything the storage backend still has buffered.
+ *
+ * @async
+ */
+async function shutdown() {
+    stop();
+    // Polls still in flight must not write to a closed backend
+    const backend = storage;
+    storage = undefined;
+    if (backend && backend.close) await backend.close();
+}
+
+/**
  * Halts all active polling intervals. Important to prevent memory leaks during Jest automated tests.
  */
 function stop() {
@@ -130,4 +143,4 @@ process.on('unhandledRejection', (reason, promise) => {
     if (storage) storage.logError('Unhandled Rejection', err);
 });
 
-module.exports = { start, stop, getDeviceInfo, pollDevice };
+module.exports = { start, stop, shutdown, getDeviceInfo, pollDevice };

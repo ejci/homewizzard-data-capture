@@ -40,6 +40,23 @@ describe('config.js', () => {
         }).toThrow('Process exited with code 1');
     });
 
+    it('should exit if the poll interval is not a positive integer', () => {
+        process.env.HOMEWIZZARD_DEVICES = '192.168.1.100';
+        process.env.HOMEWIZZARD_DATA_PATH = '/tmp/data';
+        process.env.HOMEWIZZARD_POLL_INTERVAL = '5s';
+
+        expect(() => {
+            require('../src/config');
+        }).toThrow('Process exited with code 1');
+    });
+
+    it('should ignore empty device entries', () => {
+        process.env.HOMEWIZZARD_DEVICES = '192.168.1.100, ';
+        process.env.HOMEWIZZARD_DATA_PATH = '/tmp/data';
+
+        expect(require('../src/config').devices).toEqual(['192.168.1.100']);
+    });
+
     it('should load config correctly when file path is provided', () => {
         process.env.HOMEWIZZARD_DEVICES = '192.168.1.100';
         process.env.HOMEWIZZARD_DATA_PATH = '/tmp/data';

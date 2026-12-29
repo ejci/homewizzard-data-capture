@@ -40,7 +40,7 @@ If these variables are set, the application will use InfluxDB.
 | `INFLUX_ERROR_BUCKET`| Bucket for application errors (defaults to `INFLUX_BUCKET`) | No |
 
 ### Storage Option 2: Local File Storage (Fallback)
-If InfluxDB variables are **not** set, the application will check for `DATA_PATH`.
+If InfluxDB variables are **not** set, the application will check for `HOMEWIZZARD_DATA_PATH`.
 
 | Variable | Description | Required (for Local) |
 | :--- | :--- | :--- |

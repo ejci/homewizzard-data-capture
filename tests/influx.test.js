@@ -12,6 +12,7 @@ jest.mock('../src/config', () => ({
 }));
 
 const mockWritePoint = jest.fn();
+const mockClose = jest.fn().mockResolvedValue();
 jest.mock('@influxdata/influxdb-client', () => {
     const PointMock = jest.fn().mockImplementation(() => {
         return {
@@ -26,7 +27,7 @@ jest.mock('@influxdata/influxdb-client', () => {
         InfluxDB: jest.fn().mockImplementation(() => ({
             getWriteApi: jest.fn().mockReturnValue({
                 writePoint: mockWritePoint,
-                close: jest.fn().mockResolvedValue()
+                close: mockClose
             })
         })),
         Point: PointMock
@@ -65,6 +66,12 @@ describe('influx.js', () => {
         
         const result = await influxStorage.checkConnection();
         expect(result).toBe(false);
+    });
+
+    it('close() flushes both write APIs', async () => {
+        await influxStorage.close();
+
+        expect(mockClose).toHaveBeenCalledTimes(2);
     });
 
     it('writeMeasurement writes point to writeApi', () => {

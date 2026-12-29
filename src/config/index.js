@@ -22,6 +22,13 @@ function validateConfig() {
         process.exit(1);
     }
 
+    // setInterval treats NaN or 0 as 1ms, which would flood the devices with requests
+    const pollInterval = process.env.HOMEWIZZARD_POLL_INTERVAL;
+    if (pollInterval && !(Number(pollInterval) >= 1 && Number.isInteger(Number(pollInterval)))) {
+        logger.error({ pollInterval }, 'HOMEWIZZARD_POLL_INTERVAL must be a positive integer (milliseconds)');
+        process.exit(1);
+    }
+
     const hasInflux = requiredEnvsInflux.every(key => process.env[key]);
     const hasDataPath = !!process.env.HOMEWIZZARD_DATA_PATH;
 
@@ -55,7 +62,7 @@ validateConfig();
 
 /** @type {AppConfig} */
 const config = {
-    devices: process.env.HOMEWIZZARD_DEVICES.split(',').map(d => d.trim()),
+    devices: process.env.HOMEWIZZARD_DEVICES.split(',').map(d => d.trim()).filter(Boolean),
     pollInterval: parseInt(process.env.HOMEWIZZARD_POLL_INTERVAL || '5000', 10),
     dataPath: process.env.HOMEWIZZARD_DATA_PATH,
     influx: {
