@@ -19,6 +19,7 @@ const intervals = [];
 
 /** @type {Object<string, Object>} In-memory dictionary linking IPs to static device metadata. */
 const deviceCache = {};
+const warnedDevices = new Set();
 
 /**
  * Initializes the application dependencies, verifies backend readiness,
@@ -49,11 +50,8 @@ async function start() {
 
     // Launch daemon polling mechanics per configured device
     config.devices.forEach(async device => {
-        // Pre-fetch once deterministically to seed cache
-        await getDeviceInfo(device);
-        
-        // Execute initial poll synchronously
-        pollDevice(device);
+        // Don't retry a failed discovery until the next scheduled poll.
+        if (await getDeviceInfo(device)) pollDevice(device);
         
         // Register interval to continue polling continuously
         const intervalId = setInterval(() => {
@@ -91,7 +89,7 @@ function stop() {
  * 
  * @async
  * @param {string} deviceIp - The target IP address
- * @returns {Promise<Object>} Hardware details JSON
+ * @returns {Promise<Object|null>} Hardware details, or null if discovery failed
  */
 async function getDeviceInfo(deviceIp) {
     if (deviceCache[deviceIp]) {
@@ -101,11 +99,15 @@ async function getDeviceInfo(deviceIp) {
     try {
         const info = await homewizzard.getDevice(deviceIp);
         deviceCache[deviceIp] = info;
+        warnedDevices.delete(deviceIp);
         logger.info({ device: deviceIp, productName: info.product_name, productType: info.product_type }, 'Device discovered');
         return info;
     } catch (error) {
-        logger.warn({ device: deviceIp, err: error.message }, 'Failed to get device info');
-        return { product_name: 'Unknown', product_type: 'unknown' };
+        if (!warnedDevices.has(deviceIp)) {
+            warnedDevices.add(deviceIp);
+            logger.warn({ device: deviceIp, err: error.message }, 'Failed to get device info');
+        }
+        return null;
     }
 }
 
@@ -120,6 +122,8 @@ async function pollDevice(device) {
     try {
         // Resolve cache descriptors locally
         const deviceInfo = await getDeviceInfo(device);
+        if (!deviceInfo) return;
+
         const data = await homewizzard.getData(device);
         
         if (storage) storage.writeMeasurement(device, data, deviceInfo);
