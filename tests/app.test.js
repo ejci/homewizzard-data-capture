@@ -25,6 +25,7 @@ jest.mock('../src/services/homewizzard', () => ({
 }));
 
 const app = require('../src/app');
+const config = require('../src/config');
 const homewizzard = require('../src/services/homewizzard');
 const fileStorage = require('../src/storage/file_storage');
 const logger = require('../src/utils/logger');
@@ -53,6 +54,41 @@ describe('app.js', () => {
             { active_power_w: 120 }, 
             { product_name: 'test_meter', product_type: 'p1_meter' }
         );
+    });
+
+    it('skips readings until discovery succeeds and warns only once per device', async () => {
+        const devices = config.devices;
+        const device = '192.168.1.101';
+        config.devices = [device];
+        jest.useFakeTimers();
+        try {
+            homewizzard.getDevice
+                .mockRejectedValueOnce(new Error('Timeout'))
+                .mockRejectedValueOnce(new Error('Timeout'));
+
+            await app.start();
+            await jest.advanceTimersByTimeAsync(config.pollInterval);
+
+            expect(homewizzard.getDevice).toHaveBeenCalledTimes(2);
+            expect(logger.warn).toHaveBeenCalledTimes(1);
+            expect(fileStorage.writeMeasurement).not.toHaveBeenCalled();
+
+            await jest.advanceTimersByTimeAsync(config.pollInterval);
+            expect(fileStorage.writeMeasurement).toHaveBeenCalledTimes(1);
+            expect(fileStorage.writeMeasurement).toHaveBeenCalledWith(
+                device,
+                { active_power_w: 120 },
+                { product_name: 'test_meter', product_type: 'p1_meter' }
+            );
+
+            await jest.advanceTimersByTimeAsync(config.pollInterval);
+            expect(homewizzard.getDevice).toHaveBeenCalledTimes(3);
+            expect(fileStorage.writeMeasurement).toHaveBeenCalledTimes(2);
+        } finally {
+            app.stop();
+            jest.useRealTimers();
+            config.devices = devices;
+        }
     });
 
     it('handles data fetching errors gracefully without crashing', async () => {
